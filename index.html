@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Premium single-file currency converter powered by live Frankfurter exchange rates." />
+  <title>PulseFX — Currency Converter</title>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS (Dark default + Light theme)
+       ============================================================ */
+    :root {
+      --bg-canvas: #0B0D12;
+      --bg-surface: rgba(19, 23, 33, 0.78);
+      --bg-surface-solid: #131721;
+      --bg-field: rgba(255, 255, 255, 0.045);
+      --bg-field-hover: rgba(255, 255, 255, 0.075);
+      --bg-chip: rgba(255, 255, 255, 0.05);
+      --bg-result: linear-gradient(145deg, rgba(79, 124, 255, 0.12), rgba(99, 230, 190, 0.07));
+
+      --text-primary: #FFFFFF;
+      --text-secondary: #9CA3AF;
+      --text-muted: #7C8594;
+
+      --accent-blue: #4F7CFF;
+      --accent-blue-hover: #3D6BFF;
+      --accent-green: #63E6BE;
+      --accent-green-text: #63E6BE;
+      --accent-error: #FF6B7A;
+      --accent-error-bg: rgba(255, 107, 122, 0.12);
+      --accent-error-border: rgba(255, 107, 122, 0.35);
+      --accent-success-bg: rgba(99, 230, 190, 0.12);
+      --accent-success-border: rgba(99, 230, 190, 0.35);
+      --accent-info-bg: rgba(79, 124, 255, 0.12);
+      --accent-info-border: rgba(79, 124, 255, 0.35);
+
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --shadow-card: 0 28px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      --shadow-btn: 0 10px 26px rgba(79, 124, 255, 0.32);
+      --orb-blue: rgba(79, 124, 255, 0.24);
+      --orb-green: rgba(99, 230, 190, 0.16);
+      --grid-line: rgba(255, 255, 255, 0.028);
+
+      --radius-xl: 28px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --transition-theme: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    [data-theme="light"] {
+      --bg-canvas: #F3F6FB;
+      --bg-surface: rgba(255, 255, 255, 0.86);
+      --bg-surface-solid: #FFFFFF;
+      --bg-field: rgba(11, 13, 18, 0.035);
+      --bg-field-hover: rgba(11, 13, 18, 0.06);
+      --bg-chip: rgba(11, 13, 18, 0.045);
+      --bg-result: linear-gradient(145deg, rgba(79, 124, 255, 0.09), rgba(99, 230, 190, 0.12));
+
+      --text-primary: #0B0D12;
+      --text-secondary: #4B5563;
+      --text-muted: #6B7280;
+
+      --accent-blue: #3664F4;
+      --accent-blue-hover: #2653E0;
+      --accent-green: #63E6BE;
+      --accent-green-text: #0A7A5A;
+      --accent-error: #C81E3A;
+      --accent-error-bg: rgba(200, 30, 58, 0.08);
+      --accent-error-border: rgba(200, 30, 58, 0.25);
+      --accent-success-bg: rgba(10, 122, 90, 0.08);
+      --accent-success-border: rgba(10, 122, 90, 0.26);
+      --accent-info-bg: rgba(54, 100, 244, 0.08);
+      --accent-info-border: rgba(54, 100, 244, 0.25);
+
+      --border-subtle: rgba(11, 13, 18, 0.1);
+      --border-strong: rgba(11, 13, 18, 0.2);
+      --shadow-card: 0 24px 60px rgba(11, 13, 18, 0.1), 0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+      --shadow-btn: 0 10px 24px rgba(54, 100, 244, 0.28);
+      --orb-blue: rgba(79, 124, 255, 0.18);
+      --orb-green: rgba(99, 230, 190, 0.22);
+      --grid-line: rgba(11, 13, 18, 0.032);
+    }
+
+    /* ============================================================
+       BASE & RESET
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-size: 16px;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      overflow-x: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transition: var(--transition-theme);
+    }
+
+    /* Subtle ambient background (orbs + faint precision grid) */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .ambient-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(circle at 50% 35%, #000 10%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle at 50% 35%, #000 10%, transparent 72%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(88px);
+      will-change: transform;
+    }
+
+    .orb-one {
+      width: min(520px, 85vw);
+      height: min(520px, 85vw);
+      top: -160px;
+      left: -120px;
+      background: radial-gradient(circle, var(--orb-blue), transparent 70%);
+      animation: driftOne 16s ease-in-out infinite alternate;
+    }
+
+    .orb-two {
+      width: min(460px, 80vw);
+      height: min(460px, 80vw);
+      bottom: -150px;
+      right: -110px;
+      background: radial-gradient(circle, var(--orb-green), transparent 70%);
+      animation: driftTwo 20s ease-in-out infinite alternate;
+    }
+
+    @keyframes driftOne {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(55px, 38px, 0) scale(1.08); }
+    }
+
+    @keyframes driftTwo {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to { transform: translate3d(-48px, -42px, 0) scale(1.1); }
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(22px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes resultReveal {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes fieldSwapPulse {
+      0% { opacity: 1; transform: translateY(0); }
+      35% { opacity: 0.45; transform: translateY(-4px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ============================================================
+       LAYOUT SHELL
+       ============================================================ */
+    .page {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 2rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      animation: fadeDown 0.55s ease both;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-green));
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 22px rgba(79, 124, 255, 0.3);
+      flex-shrink: 0;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-tagline {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    /* Theme Toggle */
+    .theme-toggle {
+      appearance: none;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius-pill);
+      height: 44px;
+      padding: 0 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.3s ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.96);
+    }
+
+    .theme-toggle svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .icon-sun { display: none; }
+    .icon-moon { display: block; }
+
+    [data-theme="light"] .icon-sun { display: block; }
+    [data-theme="light"] .icon-moon { display: none; }
+
+    /* Main centered area */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.5rem 0 1.5rem;
+    }
+
+    .hero {
+      text-align: center;
+      max-width: 580px;
+      margin-bottom: 1.5rem;
+      animation: fadeDown 0.65s ease both;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: var(--radius-pill);
+      background: var(--bg-chip);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 500;
+      margin-bottom: 0.9rem;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 0 4px rgba(99, 230, 190, 0.2);
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 5vw, 2.85rem);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+    }
+
+    .hero p {
+      margin: 0.65rem 0 0;
+      color: var(--text-secondary);
+      font-size: clamp(0.95rem, 2.4vw, 1.05rem);
+    }
+
+    /* ============================================================
+       CONVERTER GLASS CARD
+       ============================================================ */
+    .converter-card {
+      width: 100%;
+      max-width: 580px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-xl);
+      padding: 1.35rem;
+      box-shadow: var(--shadow-card);
+      transition: var(--transition-theme);
+      animation: cardEnter 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+    }
+
+    /* Notification Banner */
+    .notification {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 500;
+      line-height: 1.4;
+      margin-bottom: 1.1rem;
+      border: 1px solid transparent;
+      animation: toastIn 0.25s ease both;
+    }
+
+    .notification.visible {
+      display: flex;
+    }
+
+    .notification.error {
+      background: var(--accent-error-bg);
+      border-color: var(--accent-error-border);
+      color: var(--accent-error);
+    }
+
+    .notification.success {
+      background: var(--accent-success-bg);
+      border-color: var(--accent-success-border);
+      color: var(--accent-green-text);
+    }
+
+    .notification.info {
+      background: var(--accent-info-bg);
+      border-color: var(--accent-info-border);
+      color: var(--text-primary);
+    }
+
+    .notification-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+
+    .notification-body svg {
+      width: 18px;
+      height: 18px;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    .retry-btn {
+      appearance: none;
+      border: 1px solid currentColor;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.32rem 0.7rem;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .retry-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .retry-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Form Controls */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding-left: 0.15rem;
+    }
+
+    .amount-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .amount-input {
+      width: 100%;
+      min-height: 60px;
+      padding: 0.85rem 4.8rem 0.85rem 1.15rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-field);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1.65rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .amount-input::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .amount-input:hover {
+      background: var(--bg-field-hover);
+      border-color: var(--border-strong);
+    }
+
+    .amount-input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 4px rgba(79, 124, 255, 0.18);
+      background: var(--bg-field-hover);
+    }
+
+    /* Remove default number spinners for a cleaner fintech look */
+    .amount-input::-webkit-outer-spin-button,
+    .amount-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    .amount-input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+
+    .amount-code-badge {
+      position: absolute;
+      right: 1rem;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+      background: var(--bg-chip);
+      border: 1px solid var(--border-subtle);
+      padding: 0.28rem 0.6rem;
+      border-radius: 10px;
+      pointer-events: none;
+    }
+
+    /* Currency Pair Row (stacked on mobile, horizontal on >= 640px) */
+    .pair-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.75rem;
+      margin-top: 1.1rem;
+      align-items: end;
+    }
+
+    .select-wrap {
+      position: relative;
+      min-width: 0;
+    }
+
+    .currency-select {
+      width: 100%;
+      min-height: 54px;
+      padding: 0.75rem 2.5rem 0.75rem 1rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-field);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      text-overflow: ellipsis;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .currency-select:hover:not(:disabled) {
+      background: var(--bg-field-hover);
+      border-color: var(--border-strong);
+    }
+
+    .currency-select:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 4px rgba(79, 124, 255, 0.18);
+    }
+
+    .currency-select:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .currency-select option {
+      background: var(--bg-surface-solid);
+      color: var(--text-primary);
+    }
+
+    .select-chevron {
+      position: absolute;
+      right: 0.9rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 18px;
+      height: 18px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .swap-animate {
+      animation: fieldSwapPulse 0.35s ease;
+    }
+
+    /* Circular Swap Button */
+    .swap-cell {
+      display: flex;
+      justify-content: center;
+      padding: 0.1rem 0;
+    }
+
+    .swap-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-solid);
+      color: var(--text-primary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    }
+
+    .swap-btn:hover:not(:disabled) {
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+      box-shadow: 0 10px 24px rgba(79, 124, 255, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .swap-btn:active:not(:disabled) {
+      transform: scale(0.92);
+    }
+
+    .swap-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .swap-icon {
+      width: 20px;
+      height: 20px;
+      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: rotate(0deg);
+    }
+
+    /* Actions Row */
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+
+    .btn-primary {
+      min-height: 54px;
+      padding: 0.85rem 1.4rem;
+      border: none;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, var(--accent-blue) 0%, #3E9BFF 60%, var(--accent-green) 130%);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      box-shadow: var(--shadow-btn);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, opacity 0.2s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+      box-shadow: 0 14px 32px rgba(79, 124, 255, 0.4);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      min-height: 54px;
+      padding: 0.85rem 1.25rem;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-field);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-field-hover);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    /* Lightweight loading spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #FFFFFF;
+      animation: spin 0.7s linear infinite;
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .btn-primary.loading .spinner {
+      display: inline-block;
+    }
+
+    /* Inline loading indicator when fetching currencies */
+    .loading-inline {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      margin-top: 1rem;
+      padding: 0.7rem 0.95rem;
+      border-radius: var(--radius-md);
+      background: var(--bg-chip);
+      color: var(--text-secondary);
+      font-size: 0.86rem;
+    }
+
+    .loading-inline.visible {
+      display: flex;
+    }
+
+    .loading-inline .spinner-dark {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent-blue);
+      animation: spin 0.75s linear infinite;
+    }
+
+    /* ============================================================
+       RESULT PANEL
+       ============================================================ */
+    .result-panel {
+      display: none;
+      margin-top: 1.35rem;
+      padding: 1.3rem 1.25rem;
+      border-radius: var(--radius-lg);
+      background: var(--bg-result);
+      border: 1px solid var(--border-subtle);
+      animation: resultReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .result-panel.visible {
+      display: block;
+    }
+
+    .result-source {
+      font-size: 0.92rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .result-value-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.55rem;
+      margin: 0.4rem 0 0.25rem;
+    }
+
+    .result-amount {
+      font-size: clamp(2rem, 6vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-primary);
+    }
+
+    .result-code {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent-green-text);
+      letter-spacing: -0.01em;
+    }
+
+    .result-target-name {
+      margin: 0 0 1rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .result-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.38rem 0.72rem;
+      border-radius: var(--radius-pill);
+      background: var(--bg-chip);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meta-chip strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .meta-chip svg {
+      width: 14px;
+      height: 14px;
+      color: var(--accent-green-text);
+      flex-shrink: 0;
+    }
+
+    /* Footer */
+    .site-footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding-top: 0.5rem;
+    }
+
+    .site-footer span {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    /* Accessible focus outlines */
+    :focus-visible {
+      outline: 2.5px solid var(--accent-blue);
+      outline-offset: 2px;
+    }
+
+    /* Visually hidden helper for screen readers */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ============================================================
+       RESPONSIVE BREAKPOINTS
+       ============================================================ */
+    @media (min-width: 640px) {
+      .page {
+        padding: 1.75rem 2rem 2.25rem;
+      }
+
+      .converter-card {
+        padding: 2rem;
+      }
+
+      .pair-row {
+        grid-template-columns: 1fr auto 1fr;
+        gap: 0.85rem;
+      }
+
+      .swap-cell {
+        padding: 0 0 0.2rem;
+      }
+
+      .swap-btn {
+        width: 50px;
+        height: 50px;
+      }
+    }
+
+    /* ============================================================
+       REDUCED MOTION
+       ============================================================ */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      .orb-one, .orb-two {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Subtle ambient gradient backdrop -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-one"></div>
+    <div class="orb orb-two"></div>
+  </div>
+
+  <div class="page">
+    <!-- Header -->
+    <header class="site-header">
+      <a class="brand" href="#converter" aria-label="PulseFX Currency Converter">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 7h10l-3-3" />
+            <path d="M17 17H7l3 3" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">PulseFX</span>
+          <span class="brand-tagline">Live Foreign Exchange</span>
+        </span>
+      </a>
+
+      <button type="button" id="themeToggle" class="theme-toggle" aria-label="Switch to light mode" aria-pressed="false">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="5" />
+          <line x1="12" y1="1" x2="12" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="23" />
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+          <line x1="1" y1="12" x2="3" y2="12" />
+          <line x1="21" y1="12" x2="23" y2="12" />
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+        </svg>
+        <span id="themeLabel">Light</span>
+      </button>
+    </header>
+
+    <!-- Main Converter -->
+    <main class="main-content" id="converter">
+      <div class="hero">
+        <div class="hero-pill">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span>Official reference rates · No API key</span>
+        </div>
+        <h1>Currency conversion, refined.</h1>
+        <p>Fast, transparent exchange rates powered by live Frankfurter market data.</p>
+      </div>
+
+      <section class="converter-card" aria-label="Currency Converter">
+        <!-- Status / Error notification banner -->
+        <div id="notification" class="notification" role="status" aria-live="polite">
+          <div class="notification-body">
+            <span id="notificationIcon" aria-hidden="true"></span>
+            <span id="notificationText"></span>
+          </div>
+          <button type="button" id="retryBtn" class="retry-btn" hidden>Retry</button>
+        </div>
+
+        <form id="converterForm" novalidate>
+          <!-- Amount Field -->
+          <div class="form-group">
+            <label for="amount" class="field-label">Amount</label>
+            <div class="amount-input-wrap">
+              <input
+                type="number"
+                id="amount"
+                class="amount-input"
+                name="amount"
+                value="100"
+                min="0"
+                step="any"
+                inputmode="decimal"
+                placeholder="Enter amount"
+                autocomplete="off"
+              />
+              <span id="amountCodeBadge" class="amount-code-badge" aria-hidden="true">USD</span>
+            </div>
+          </div>
+
+          <!-- Currency Pair Fields -->
+          <div class="pair-row">
+            <div class="form-group" id="fromGroup">
+              <label for="fromCurrency" class="field-label">From</label>
+              <div class="select-wrap">
+                <select id="fromCurrency" class="currency-select" name="from" disabled>
+                  <option value="">Loading currencies…</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="swap-cell">
+              <button type="button" id="swapBtn" class="swap-btn" aria-label="Swap currencies" title="Swap currencies" disabled>
+                <svg id="swapIcon" class="swap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="17 1 21 5 17 9" />
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                  <polyline points="7 23 3 19 7 15" />
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="form-group" id="toGroup">
+              <label for="toCurrency" class="field-label">To</label>
+              <div class="select-wrap">
+                <select id="toCurrency" class="currency-select" name="to" disabled>
+                  <option value="">Loading currencies…</option>
+                </select>
+                <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="actions-row">
+            <button type="submit" id="convertBtn" class="btn-primary" disabled aria-busy="false">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="convertBtnLabel">Convert</span>
+            </button>
+            <button type="button" id="clearBtn" class="btn-secondary">Clear</button>
+          </div>
+
+          <!-- Live currency-list / fetch status indicator -->
+          <div id="loadingIndicator" class="loading-inline" aria-live="polite">
+            <span class="spinner-dark" aria-hidden="true"></span>
+            <span id="loadingText">Loading live currencies…</span>
+          </div>
+        </form>
+
+        <!-- Conversion Result Panel -->
+        <div id="resultPanel" class="result-panel" role="region" aria-label="Conversion Result" aria-live="polite">
+          <p id="resultSource" class="result-source"></p>
+          <div class="result-value-row">
+            <span id="resultAmount" class="result-amount">0.00</span>
+            <span id="resultCode" class="result-code"></span>
+          </div>
+          <p id="resultTargetName" class="result-target-name"></p>
+          <div class="result-meta">
+            <span class="meta-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+                <polyline points="17 6 23 6 23 12" />
+              </svg>
+              <span>Rate: <strong id="exchangeRate">—</strong></span>
+            </span>
+            <span class="meta-chip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>Date: <strong id="rateDate">—</strong></span>
+            </span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      Exchange rates supplied live by <span>api.frankfurter.dev</span>. No simulated data is ever used.
+    </footer>
+  </div>
+
+  <script>
+    // ============================================================
+    // CONFIGURATION — Change defaults here
+    // ============================================================
+    const API_BASE = "https://api.frankfurter.dev/v1";
+    const DEFAULT_AMOUNT = "100";
+    const DEFAULT_FROM = "USD";
+    const DEFAULT_TO = "INR";
+
+    // ============================================================
+    // DOM REFERENCES
+    // ============================================================
+    const form = document.getElementById("converterForm");
+    const amountInput = document.getElementById("amount");
+    const amountCodeBadge = document.getElementById("amountCodeBadge");
+    const fromSelect = document.getElementById("fromCurrency");
+    const toSelect = document.getElementById("toCurrency");
+    const fromGroup = document.getElementById("fromGroup");
+    const toGroup = document.getElementById("toGroup");
+    const swapBtn = document.getElementById("swapBtn");
+    const swapIcon = document.getElementById("swapIcon");
+    const convertBtn = document.getElementById("convertBtn");
+    const convertBtnLabel = document.getElementById("convertBtnLabel");
+    const clearBtn = document.getElementById("clearBtn");
+    const retryBtn = document.getElementById("retryBtn");
+    const loadingIndicator = document.getElementById("loadingIndicator");
+    const loadingText = document.getElementById("loadingText");
+
+    const notification = document.getElementById("notification");
+    const notificationIcon = document.getElementById("notificationIcon");
+    const notificationText = document.getElementById("notificationText");
+
+    const resultPanel = document.getElementById("resultPanel");
+    const resultSource = document.getElementById("resultSource");
+    const resultAmount = document.getElementById("resultAmount");
+    const resultCode = document.getElementById("resultCode");
+    const resultTargetName = document.getElementById("resultTargetName");
+    const exchangeRateEl = document.getElementById("exchangeRate");
+    const rateDateEl = document.getElementById("rateDate");
+
+    const themeToggle = document.getElementById("themeToggle");
+    const themeLabel = document.getElementById("themeLabel");
+
+    // Inline SVG icons for notifications
+    const ICONS = {
+      error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+      info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+    };
+
+    // App state
+    let currenciesMap = {};
+    let currenciesLoaded = false;
+    let swapRotation = 0;
+    let animationFrameId = null;
+    let activeRequestId = 0;
+
+    // Respect user reduced-motion preference
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    // ============================================================
+    // UI HELPERS
+    // ============================================================
+    function formatMoney(value) {
+      return new Intl.NumberFormat(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(value);
+    }
+
+    function formatRate(rate) {
+      // Show extra precision for very small exchange rates (e.g., JPY -> USD)
+      const maxDecimals = rate < 0.1 ? 6 : 4;
+      return new Intl.NumberFormat(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: maxDecimals
+      }).format(rate);
+    }
+
+    function formatDateLabel(isoDate) {
+      const parsed = new Date(isoDate + "T00:00:00");
+      if (Number.isNaN(parsed.getTime())) return isoDate;
+      return parsed.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
+
+    function showNotification(message, type = "info", showRetry = false) {
+      notification.className = "notification visible " + type;
+      notification.setAttribute("role", type === "error" ? "alert" : "status");
+      notification.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
+      notificationIcon.innerHTML = ICONS[type] || ICONS.info;
+      notificationText.textContent = message;
+      retryBtn.hidden = !showRetry;
+    }
+
+    function clearNotification() {
+      notification.className = "notification";
+      notificationText.textContent = "";
+      retryBtn.hidden = true;
+    }
+
+    function setLoading(isLoading, label = "Converting…") {
+      convertBtn.disabled = isLoading || !currenciesLoaded;
+      convertBtn.classList.toggle("loading", isLoading);
+      convertBtn.setAttribute("aria-busy", String(isLoading));
+      convertBtnLabel.textContent = isLoading ? label : "Convert";
+      swapBtn.disabled = isLoading || !currenciesLoaded;
+    }
+
+    function setInlineLoading(visible, message = "Loading live currencies…") {
+      loadingText.textContent = message;
+      loadingIndicator.classList.toggle("visible", visible);
+    }
+
+    function updateAmountBadge() {
+      amountCodeBadge.textContent = fromSelect.value || DEFAULT_FROM;
+    }
+
+    function hideResult() {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      resultPanel.classList.remove("visible");
+    }
+
+    // Check if an error looks like a network/offline failure
+    function isNetworkError(error) {
+      return !navigator.onLine || (error instanceof TypeError);
+    }
+
+    // Smoothly count the displayed converted amount up to the exact final value
+    function animateAmount(targetValue) {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+
+      if (prefersReducedMotion.matches) {
+        resultAmount.textContent = formatMoney(targetValue);
+        return;
+      }
+
+      const duration = 450;
+      const startTime = performance.now();
+
+      function tick(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        // Ease-out cubic curve for a natural fintech feel
+        const eased = 1 - Math.pow(1 - progress, 3);
+        resultAmount.textContent = formatMoney(targetValue * eased);
+
+        if (progress < 1) {
+          animationFrameId = requestAnimationFrame(tick);
+        } else {
+          resultAmount.textContent = formatMoney(targetValue);
+          animationFrameId = null;
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(tick);
+    }
+
+    // Re-trigger CSS animation on currency selects when swapped
+    function triggerSwapFieldAnimation() {
+      fromGroup.classList.remove("swap-animate");
+      toGroup.classList.remove("swap-animate");
+      void fromGroup.offsetWidth; // Force reflow to restart animation
+      fromGroup.classList.add("swap-animate");
+      toGroup.classList.add("swap-animate");
+    }
+
+    // ============================================================
+    // 1. FETCH CURRENCY LIST FROM FRANKFURTER API
+    // ============================================================
+    async function loadCurrencies() {
+      clearNotification();
+      currenciesLoaded = false;
+      fromSelect.disabled = true;
+      toSelect.disabled = true;
+      swapBtn.disabled = true;
+      convertBtn.disabled = true;
+      setInlineLoading(true, "Loading live currencies…");
+
+      if (!navigator.onLine) {
+        setInlineLoading(false);
+        showNotification(
+          "You appear to be offline. Please connect to the internet and try again.",
+          "error",
+          true
+        );
+        return;
+      }
+
+      try {
+        // Request the official map of currency codes -> full currency names
+        const response = await fetch(`${API_BASE}/currencies`);
+        if (!response.ok) {
+          throw new Error(`API returned status ${response.status}`);
+        }
+
+        const data = await response.json();
+        if (!data || typeof data !== "object" || Object.keys(data).length === 0) {
+          throw new Error("Currency list was empty.");
+        }
+
+        currenciesMap = data;
+        const sortedCodes = Object.keys(currenciesMap).sort();
+
+        // Populate both dropdowns with "CODE — Full Name"
+        const fragmentFrom = document.createDocumentFragment();
+        const fragmentTo = document.createDocumentFragment();
+
+        for (const code of sortedCodes) {
+          const label = `${code} — ${currenciesMap[code]}`;
+
+          const optFrom = document.createElement("option");
+          optFrom.value = code;
+          optFrom.textContent = label;
+          fragmentFrom.appendChild(optFrom);
+
+          const optTo = document.createElement("option");
+          optTo.value = code;
+          optTo.textContent = label;
+          fragmentTo.appendChild(optTo);
+        }
+
+        fromSelect.innerHTML = "";
+        toSelect.innerHTML = "";
+        fromSelect.appendChild(fragmentFrom);
+        toSelect.appendChild(fragmentTo);
+
+        // Apply default currency pair (USD -> INR)
+        fromSelect.value = currenciesMap[DEFAULT_FROM] ? DEFAULT_FROM : sortedCodes[0];
+        toSelect.value = currenciesMap[DEFAULT_TO] ? DEFAULT_TO : sortedCodes[1];
+
+        fromSelect.disabled = false;
+        toSelect.disabled = false;
+        currenciesLoaded = true;
+        updateAmountBadge();
+        setInlineLoading(false);
+        setLoading(false);
+
+        // Auto-convert default 100 USD to INR on initial load
+        if (amountInput.value.trim() !== "") {
+          await convertCurrency({ showSuccessToast: false });
+        }
+      } catch (error) {
+        setInlineLoading(false);
+        fromSelect.innerHTML = '<option value="">Unavailable</option>';
+        toSelect.innerHTML = '<option value="">Unavailable</option>';
+
+        if (isNetworkError(error)) {
+          showNotification(
+            "Unable to reach Frankfurter. Check your internet connection and retry.",
+            "error",
+            true
+          );
+        } else {
+          showNotification(
+            `Could not load currency list (${error.message}). Please try again.`,
+            "error",
+            true
+          );
+        }
+      }
+    }
+
+    // ============================================================
+    // 2. INPUT VALIDATION
+    // ============================================================
+    function validateInputs() {
+      const raw = amountInput.value.trim();
+
+      if (amountInput.validity && amountInput.validity.badInput) {
+        showNotification("Please enter a valid number for the amount.", "error");
+        amountInput.focus();
+        return null;
+      }
+
+      if (raw === "") {
+        showNotification("Please enter an amount to convert.", "info");
+        amountInput.focus();
+        return null;
+      }
+
+      const amount = Number(raw);
+      if (!Number.isFinite(amount)) {
+        showNotification("Please enter a valid numeric amount.", "error");
+        amountInput.focus();
+        return null;
+      }
+
+      if (amount <= 0) {
+        showNotification("Please enter an amount greater than zero.", "error");
+        amountInput.focus();
+        return null;
+      }
+
+      const from = fromSelect.value;
+      const to = toSelect.value;
+
+      if (!from || !to) {
+        showNotification("Please wait for currencies to finish loading.", "error");
+        return null;
+      }
+
+      if (from === to) {
+        showNotification("Please choose two different currencies to convert.", "error");
+        toSelect.focus();
+        return null;
+      }
+
+      return { amount, from, to };
+    }
+
+    // ============================================================
+    // 3. FETCH LIVE EXCHANGE RATE & CONVERT AMOUNT
+    // ============================================================
+    async function convertCurrency({ showSuccessToast = true } = {}) {
+      if (!currenciesLoaded) {
+        showNotification("Currency list is not loaded yet. Please retry.", "error", true);
+        return;
+      }
+
+      clearNotification();
+      const validated = validateInputs();
+      if (!validated) {
+        hideResult();
+        return;
+      }
+
+      const { amount, from, to } = validated;
+
+      if (!navigator.onLine) {
+        hideResult();
+        showNotification(
+          "Internet connection unavailable. Please reconnect to fetch live exchange rates.",
+          "error"
+        );
+        return;
+      }
+
+      const requestId = ++activeRequestId;
+      setLoading(true, "Converting…");
+
+      try {
+        // Dynamically build the Frankfurter endpoint using selected currencies
+        const url = `${API_BASE}/latest?base=${encodeURIComponent(from)}&symbols=${encodeURIComponent(to)}`;
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(`API returned status ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        // Ignore stale responses if the user triggered another request
+        if (requestId !== activeRequestId) return;
+
+        const rate = data && data.rates ? data.rates[to] : undefined;
+        if (typeof rate !== "number" || !Number.isFinite(rate)) {
+          throw new Error(`Exchange rate for ${to} was not available.`);
+        }
+
+        // Core conversion formula: converted amount = input amount * live unit rate
+        const convertedAmount = amount * rate;
+        const fromName = currenciesMap[from] || from;
+        const toName = currenciesMap[to] || to;
+
+        // Populate result text and metadata
+        resultSource.textContent = `${formatMoney(amount)} ${from} (${fromName}) =`;
+        resultCode.textContent = to;
+        resultTargetName.textContent = toName;
+        exchangeRateEl.textContent = `1 ${from} = ${formatRate(rate)} ${to}`;
+        rateDateEl.textContent = data.date ? formatDateLabel(data.date) : "Latest";
+
+        // Reveal panel with smooth re-animation
+        resultPanel.classList.remove("visible");
+        void resultPanel.offsetWidth;
+        resultPanel.classList.add("visible");
+
+        // Count up smoothly to the exact 2-decimal converted value
+        animateAmount(convertedAmount);
+
+        if (showSuccessToast) {
+          showNotification(`Converted using live rate from ${data.date || "today"}.`, "success");
+        }
+      } catch (error) {
+        if (requestId !== activeRequestId) return;
+        hideResult();
+
+        if (isNetworkError(error)) {
+          showNotification(
+            "Internet connection appears to be unavailable. Could not fetch live rates.",
+            "error"
+          );
+        } else {
+          showNotification(
+            `Unable to fetch exchange rate (${error.message}). Please try again.`,
+            "error"
+          );
+        }
+      } finally {
+        if (requestId === activeRequestId) {
+          setLoading(false);
+        }
+      }
+    }
+
+    // ============================================================
+    // 4. SWAP, CLEAR & THEME ACTIONS
+    // ============================================================
+    async function swapCurrencies() {
+      if (!currenciesLoaded || swapBtn.disabled) return;
+
+      // Rotate swap icon by +180 degrees on every click
+      swapRotation += 180;
+      swapIcon.style.transform = `rotate(${swapRotation}deg)`;
+
+      // Swap dropdown values
+      const previousFrom = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = previousFrom;
+      updateAmountBadge();
+      triggerSwapFieldAnimation();
+      clearNotification();
+
+      // Re-convert immediately if there is a valid amount entered
+      const raw = amountInput.value.trim();
+      const value = Number(raw);
+      if (raw !== "" && Number.isFinite(value) && value > 0 && fromSelect.value !== toSelect.value) {
+        await convertCurrency({ showSuccessToast: false });
+      } else {
+        hideResult();
+      }
+    }
+
+    function clearForm() {
+      activeRequestId++; // Cancel any in-flight UI update
+      amountInput.value = "";
+      hideResult();
+      clearNotification();
+      setLoading(false);
+      amountInput.focus();
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const nextTheme = html.dataset.theme === "dark" ? "light" : "dark";
+      html.dataset.theme = nextTheme;
+
+      const isLight = nextTheme === "light";
+      themeToggle.setAttribute("aria-pressed", String(isLight));
+      themeToggle.setAttribute("aria-label", isLight ? "Switch to dark mode" : "Switch to light mode");
+      themeLabel.textContent = isLight ? "Dark" : "Light";
+    }
+
+    // ============================================================
+    // 5. EVENT LISTENERS
+    // ============================================================
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      convertCurrency({ showSuccessToast: true });
+    });
+
+    swapBtn.addEventListener("click", swapCurrencies);
+    clearBtn.addEventListener("click", clearForm);
+    retryBtn.addEventListener("click", loadCurrencies);
+    themeToggle.addEventListener("click", toggleTheme);
+
+    fromSelect.addEventListener("change", () => {
+      updateAmountBadge();
+      clearNotification();
+    });
+
+    toSelect.addEventListener("change", clearNotification);
+
+    window.addEventListener("offline", () => {
+      showNotification("You are currently offline. Live exchange rates are unavailable.", "error");
+    });
+
+    window.addEventListener("online", () => {
+      if (!currenciesLoaded) {
+        loadCurrencies();
+      } else {
+        showNotification("Back online. You can convert with live rates now.", "success");
+      }
+    });
+
+    // ============================================================
+    // INITIALIZE APP
+    // ============================================================
+    amountInput.value = DEFAULT_AMOUNT;
+    loadCurrencies();
+  </script>
+</body>
+</html>
